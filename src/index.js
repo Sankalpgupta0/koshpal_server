@@ -27,14 +27,26 @@ import { google } from "googleapis";
 import fs from "fs";
 import path from "path";
 
-const credentialsPath = path.resolve("credentials.json");
-const credentials = JSON.parse(fs.readFileSync(credentialsPath, "utf-8"));
-const { client_secret, client_id, redirect_uris } = credentials.web;
+// Load credentials from environment variables or file
+let client_id, client_secret, redirect_uri;
+
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  // Use environment variables (production)
+  client_id = process.env.GOOGLE_CLIENT_ID;
+  client_secret = process.env.GOOGLE_CLIENT_SECRET;
+  redirect_uri = process.env.GOOGLE_REDIRECT_URI || "http://localhost:5000/oauth2callback";
+} else {
+  // Use credentials.json file (local development)
+  const credentialsPath = path.resolve("credentials.json");
+  const credentials = JSON.parse(fs.readFileSync(credentialsPath, "utf-8"));
+  ({ client_secret, client_id } = credentials.web);
+  redirect_uri = credentials.web.redirect_uris[0];
+}
 
 const oAuth2Client = new google.auth.OAuth2(
   client_id,
   client_secret,
-  redirect_uris[0] || "http://localhost:5000/oauth2callback"
+  redirect_uri
 );
 
 // ====== 2️⃣ Route: Start Auth ======

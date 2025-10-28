@@ -1,14 +1,43 @@
 import fs from "fs";
 import { google } from "googleapis";
+import path from "path";
 
-// Load credentials
-const credentials = JSON.parse(fs.readFileSync("credentials.json"));
-const { client_secret, client_id, redirect_uris } = credentials.web;
-const oAuth2Client = new google.auth.OAuth2(client_id, client_secret, redirect_uris[0]);
+// Load credentials from environment variables or file
+let client_id, client_secret, redirect_uri;
 
-// Load previously saved tokens
-const tokens = JSON.parse(fs.readFileSync("tokens.json"));
-oAuth2Client.setCredentials(tokens);
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  // Use environment variables (production)
+  client_id = process.env.GOOGLE_CLIENT_ID;
+  client_secret = process.env.GOOGLE_CLIENT_SECRET;
+  redirect_uri = process.env.GOOGLE_REDIRECT_URI || "http://localhost:5000/oauth2callback";
+} else {
+  // Use credentials.json file (local development)
+  const credentialsPath = path.resolve("credentials.json");
+  const credentials = JSON.parse(fs.readFileSync(credentialsPath));
+  ({ client_secret, client_id } = credentials.web);
+  redirect_uri = credentials.web.redirect_uris[0];
+}
+
+const oAuth2Client = new google.auth.OAuth2(client_id, client_secret, redirect_uri);
+
+// Load tokens from environment variables or file
+if (process.env.GOOGLE_ACCESS_TOKEN && process.env.GOOGLE_REFRESH_TOKEN) {
+  // Use environment variables (production)
+  oAuth2Client.setCredentials({
+    access_token: process.env.GOOGLE_ACCESS_TOKEN,
+    refresh_token: process.env.GOOGLE_REFRESH_TOKEN,
+    scope: process.env.GOOGLE_SCOPE || "https://www.googleapis.com/auth/calendar",
+    token_type: process.env.GOOGLE_TOKEN_TYPE || "Bearer",
+    expiry_date: process.env.GOOGLE_EXPIRY_DATE ? parseInt(process.env.GOOGLE_EXPIRY_DATE) : null
+  });
+} else {
+  // Use tokens.json file (local development)
+  const tokensPath = path.resolve("tokens.json");
+  if (fs.existsSync(tokensPath)) {
+    const tokens = JSON.parse(fs.readFileSync(tokensPath));
+    oAuth2Client.setCredentials(tokens);
+  }
+}
 
 export const createGoogleMeet = async (employeeEmail, coachEmail, timestamp) => {
   try {
