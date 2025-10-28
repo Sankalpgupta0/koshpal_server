@@ -103,7 +103,8 @@ app.use("/api/analytics", analyticsRouter);
 app.use("/api/financial-goals", financialGoalsRouter);
 
 // Global error handling middleware
-app.use((err, req, res) => {
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
   console.error("❌ Unhandled Error:", err);
   req.logStep?.("Global Error Handler", {
     error: err.message,
